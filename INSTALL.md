@@ -40,15 +40,34 @@ Without installing, `python3 -m vox demo` works **from the trusted checkout**. U
 
 ### Install a release wheel without Git
 
-Download `vox_pneuma-0.1.0-py3-none-any.whl` and `SHA256SUMS` from the [same release](https://github.com/M00C1FER/vox-pneuma/releases/tag/v0.1.0) into a new directory. From there:
+Download `vox_pneuma-0.1.0-py3-none-any.whl` and `SHA256SUMS` from the [same release](https://github.com/M00C1FER/vox-pneuma/releases/tag/v0.1.0) into an empty directory. From there, choose **one** path. A checksum detects corruption, not a compromised publisher.
+
+**Online with pipx.** A first install may need the network to prepare pipx’s shared copy of pip, even though Vox itself has no Python runtime dependencies.
 
 ```sh
 sha256sum --check --strict SHA256SUMS && \
-  pipx install ./vox_pneuma-0.1.0-py3-none-any.whl --pip-args="--no-index --no-deps"
-vox --version
+  pipx install ./vox_pneuma-0.1.0-py3-none-any.whl && \
+  vox --version
 ```
 
-A checksum protects against accidental corruption, not a compromised publisher. For a machine without internet access use a pre-created virtual environment and `python -m pip install --no-index --no-deps ./vox_pneuma-0.1.0-py3-none-any.whl` after verification. The pure Python wheel still requires Linux. It does not install the optional Rust worker, vendor clients or model weights.
+**Offline with Python.** This needs the system’s `venv` support and bundled pip, not an existing pipx environment. Use the explicit path when you run Vox.
+
+```sh
+sha256sum --check --strict SHA256SUMS && \
+  python3 -m venv .venv && \
+  .venv/bin/python -m pip install --no-index --no-deps ./vox_pneuma-0.1.0-py3-none-any.whl && \
+  .venv/bin/vox --version
+```
+
+**Offline with pipx.** Use this only if `pipx install --help` lists `--skip-maintenance` (tested with pipx 1.22.0). Without that flag a fresh pipx can try to upgrade its own pip and fail under `--no-index` before it installs Vox. If your version lacks the flag, use the virtual environment above.
+
+```sh
+sha256sum --check --strict SHA256SUMS && \
+  pipx install --skip-maintenance ./vox_pneuma-0.1.0-py3-none-any.whl --pip-args="--no-index --no-deps" && \
+  vox --version
+```
+
+The pure Python wheel still requires Linux. It does not install the optional Rust worker, vendor clients or model weights.
 
 ## Set up your provider
 

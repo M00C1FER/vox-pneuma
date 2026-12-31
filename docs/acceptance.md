@@ -73,6 +73,8 @@ One mixed-client run through Codex returned a wrong city despite a successful ex
 
 A two-turn check asked each client to acknowledge a word, then repeat it. With Qwen2.5-0.5B, all four clients delivered both turns to the server, but only Claude Code returned both expected answers. With Qwen3-1.7B, Claude Code again returned both answers. Copilot and Grok repeated the acknowledgment instead of the word; Codex with Ollama configured for 96 output tokens returned no usable first answer (`invalid_reply`).
 
+A separate Codex check used an 8,192-token context and raised the output limit to 512. The first turn succeeded. The second request contained both turns, but the server reported 512 generated tokens with no visible answer. Vox rejected the empty result. HTTP success and token counts alone do not establish a usable reply.
+
 Clients add their own instructions and can advertise internal functions even with restrictive flags. For local chat, try a direct HTTP profile before adding a client layer.
 
 ### Coding through a named CLI
@@ -87,6 +89,8 @@ We sent the [two-line Python exercise](workflow.md#if-you-use-a-coding-cli) thro
 | Grok Build | Equivalent `2 * n` | Client failed |
 
 None of those client/model pairs completed the same exercise in `--mode tools`. In the Qwen3 trials, Claude Code requested a read and then a replacement; Copilot requested a replacement without the read. Neither replacement passed validation. Other trials returned invalid replies or client errors. **Every original file remained unchanged.** Use a tested native model or the offline adapter for a first review-and-apply exercise. These are individual observations with small local models, not rankings of the clients or their hosted services.
+
+In a separate Qwen3-1.7B trial, we asked for JSON with every newline encoded as `\n`, including the last one. Both GitHub Copilot CLI and Claude Code requested `read_file`, and both sent the original file to the local model on the next turn. Vox rejected Copilot’s reply (`invalid_reply`) and Claude’s replacement (`invalid_request`: changed text ending in LF required). Neither file changed.
 
 ### Local model results
 
