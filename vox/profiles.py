@@ -45,6 +45,12 @@ pass_env = ["CODEX_API_KEY"]
 agent = "copilot"
 pass_env = ["COPILOT_GITHUB_TOKEN"]
 
+# Separate local mode: no account, no client home, no provider credentials.
+[profiles.copilot_local]
+agent = "copilot"
+url = "http://127.0.0.1:8080"
+model = "local"
+
 [profiles.grok]
 agent = "grok"
 pass_env = ["XAI_API_KEY"]
@@ -101,6 +107,22 @@ def _env_name(value):
     return value
 
 
+def _loopback(url):
+    try:
+        if not isinstance(url, str) or not re.fullmatch(
+            r"http://(?:127\.0\.0\.1|\[::1\]):[0-9]{1,5}/?", url
+        ):
+            raise ValueError
+        parts = urlsplit(url)
+        if not parts.port:
+            raise ValueError
+    except ValueError:
+        raise Fault(
+            "invalid_config", "Use a literal loopback origin, e.g. http://127.0.0.1:8080."
+        ) from None
+    return parts.hostname, parts.port
+
+
 @dataclass(frozen=True)
 class Provider:
     backend: str
@@ -152,9 +174,27 @@ def select(home: Path, args) -> Provider:
     backend = item.get("backend")
     mode = item.get("mode", "text")
     if "agent" in item:
+        host, port = "", 0
+        if "url" in item:
+            if (
+                item["agent"] != "copilot"
+                or not item.get("model")
+                or item.get("pass_env", []) != []
+            ):
+                raise Fault(
+                    "invalid_config",
+                    "A CLI URL requires Copilot, --model and no environment grants.",
+                )
+            host, port = _loopback(item.pop("url"))
         args_vector, grants = clients.configure(item)
         return Provider(
-            item["agent"], mode, item.get("model", ""), argv=args_vector, pass_env=grants
+            item["agent"],
+            mode,
+            item.get("model", ""),
+            host,
+            port,
+            argv=args_vector,
+            pass_env=grants,
         )
     if backend == "cli":
         argv = item.get("argv")
@@ -194,21 +234,10 @@ def select(home: Path, args) -> Provider:
         raise Fault("invalid_config", "Choose a model with --model or set it in the profile.")
     port = 11434 if backend == "ollama" else 8080
     url = item.get("url", f"http://127.0.0.1:{port}")
-    try:
-        if not isinstance(url, str) or not re.fullmatch(
-            r"http://(?:127\.0\.0\.1|\[::1\]):[0-9]{1,5}/?", url
-        ):
-            raise ValueError
-        parts = urlsplit(url)
-        if not parts.port:
-            raise ValueError
-    except ValueError:
-        raise Fault(
-            "invalid_config", "Use a literal loopback origin, e.g. http://127.0.0.1:8080."
-        ) from None
+    host, port = _loopback(url)
     key = _env_name(item["key_env"]) if "key_env" in item else ""
     if key:
         value = os.environ.get(key)
         if not value or not value.isascii() or not value.isprintable():
             raise Fault("invalid_config")
-    return Provider(backend, mode, model, parts.hostname, parts.port, key_env=key)
+    return Provider(backend, mode, model, host, port, key_env=key)

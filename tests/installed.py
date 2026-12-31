@@ -50,6 +50,7 @@ def main():
         recorder.write_text(
             "#!/usr/bin/python3 -I\nimport sys\n"
             "if '--silent' not in sys.argv or '-p' in sys.argv: sys.exit(1)\n"
+            "if '*' in sys.argv or sys.argv[sys.argv.index('--available-tools') + 1] != '': sys.exit(1)\n"
             "print(sys.stdin.read())\n"
         )
         recorder.chmod(0o700)

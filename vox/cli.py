@@ -31,10 +31,12 @@ def _add_provider(p):
     )
     p.add_argument("--backend", choices=["openai", "ollama", "cli"])
     p.add_argument("--model", help="model name understood by the client or local server")
-    p.add_argument("--url", help="HTTP loopback origin with port, no endpoint suffix")
+    p.add_argument(
+        "--url", help="loopback origin with port for HTTP or offline Copilot; no endpoint suffix"
+    )
     p.add_argument("--argv", help="JSON argument vector starting with an absolute executable")
     p.add_argument(
-        "--mode", choices=["text", "tools", "native", "framed"], help="text never grants tools"
+        "--mode", choices=["text", "tools", "native", "framed"], help="text never grants Vox tools"
     )
     p.add_argument(
         "--pass-env", action="append", help="inherit this variable in a trusted CLI (repeatable)"

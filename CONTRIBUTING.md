@@ -37,7 +37,7 @@ The strict gate fails if any numbered test is absent, duplicated, skipped or exp
 ## Source map
 
 - `vox/cli.py`, `vox/agent.py`: commands, session and execution loop.
-- `vox/profiles.py`, `vox/providers.py`, `vox/process.py`: trusted configuration, transports, cancellation and bounded I/O.
+- `vox/profiles.py`, `vox/clients.py`, `vox/providers.py`, `vox/process.py`: trusted configuration, named client presets, transports, cancellation and bounded I/O. A new preset needs a non-interactive stdin contract, explicit grants, negative tests in `tests/test_clients.py` and a separate report of real-client validation.
 - `vox/contract.py`, `vox/delta.py`, `workers/delta.rs`: operation identity, deadlines, reference and isolated worker.
 - `vox/workspace.py`, `vox/state.py`: file handoff, review and private state transitions.
 - `vox/server.py`: opt-in MCP stdio boundary. `vox/report.py`: offline observation.

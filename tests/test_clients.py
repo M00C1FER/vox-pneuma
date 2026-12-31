@@ -27,6 +27,9 @@ with log.open("a") as f:
     print(json.dumps({"args": args, "data": data, "name": name,
                       "home": os.environ["HOME"], "cwd": os.getcwd(),
                       "vars": sorted(os.environ), "model": os.getenv("COPILOT_MODEL"),
+                      "offline": os.getenv("COPILOT_OFFLINE"),
+                      "origin": os.getenv("COPILOT_PROVIDER_BASE_URL"),
+                      "wire": os.getenv("COPILOT_PROVIDER_WIRE_API"),
                       "cli_guard": [os.getenv("COPILOT_DISABLE_LOGIN_SHELL_ENV"),
                                     os.getenv("GROK_DISABLE_AUTOUPDATER")]}), file=f)
 if data == "fail":
@@ -160,13 +163,26 @@ class ClientCommands(unittest.TestCase):
                     self.assertNotIn("-p", args)
                     self.assertIn("--disable-builtin-mcps", args)
                     self.assertIn("--no-ask-user", args)
-                    self.assertEqual(args[args.index("--deny-tool") + 1], "*")
+                    # A bare '*' rule is rejected; a valueless --available-tools
+                    # restores the client's default tools instead of clearing them.
+                    self.assertEqual(args[args.index("--available-tools") + 1], "")
+                    deny = args.index("--deny-tool") + 1
+                    self.assertEqual(
+                        args[deny : deny + 5], ["shell", "write", "read", "url", "memory"]
+                    )
+                    self.assertNotIn("*", args)
+                    self.assertNotIn("--allow-all-tools", args)
+                    self.assertEqual(args[args.index("--stream") + 1], "off")
                     self.assertEqual(rec["cli_guard"][0], "1")
                 else:
                     self.assertEqual(args[-1], "-p")
                     self.assertIn("--no-memory", args)
                     self.assertIn("--no-subagents", args)
                     self.assertIn("--disable-web-search", args)
+                    self.assertEqual(args[args.index("--permission-mode") + 1], "dontAsk")
+                    self.assertEqual(args[args.index("--deny") + 1], "*")
+                    self.assertEqual(args[args.index("--tools") + 1], "WebSearch")
+                    self.assertEqual(args[args.index("--disallowed-tools") + 1], "WebSearch")
                     self.assertEqual(rec["cli_guard"][1], "1")
         records = json.loads(self.vox("history", "--json").stdout)
         self.assertCountEqual((row["backend"] for row in records), CLIENTS)
@@ -223,6 +239,73 @@ class ClientCommands(unittest.TestCase):
         for flags in bad:
             with self.subTest(flags=flags):
                 self.assertIn("invalid_config", self.vox("run", *flags, "hello", rc=2).stderr)
+        self.assertFalse(self.calls())
+        self.assertFalse(self.state.exists())
+
+    def test_copilot_loopback_sets_offline_mode_without_inheriting_an_account(self):
+        self.env.update(
+            GH_TOKEN="test-only-value",
+            GITHUB_TOKEN="test-only-value",
+            COPILOT_PROVIDER_API_KEY="test-only-value",
+            COPILOT_PROVIDER_BASE_URL="https://ignored.example",
+            COPILOT_OFFLINE="false",
+            COPILOT_MODEL="unrelated",
+        )
+        self.vox("init")
+        self.vox("run", "-p", "copilot_local", "from profile")
+        for origin, model, expected in [
+            ("http://127.0.0.1:11434", "small:latest", "127.0.0.1"),
+            ("http://[::1]:5000/", "local", "::1"),
+        ]:
+            flags = ["--agent", "copilot", "--model", model, "--url", origin]
+            config = json.loads(self.vox("doctor", *flags, "--json").stdout)
+            self.assertEqual(config["host"], expected)
+            self.vox("run", *flags, "from arguments")
+        observed = self.calls()
+        self.assertEqual(len(observed), 3)
+        for rec, base, model in zip(
+            observed,
+            ("http://127.0.0.1:8080", "http://127.0.0.1:11434", "http://[::1]:5000"),
+            ("local", "small:latest", "local"),
+            strict=True,
+        ):
+            self.assertEqual(rec["name"], "copilot")
+            self.assertEqual(rec["origin"], base + "/v1")
+            self.assertEqual(rec["model"], model)
+            self.assertEqual(rec["offline"], "true")
+            self.assertEqual(rec["wire"], "completions")
+            for var in (
+                "GH_TOKEN",
+                "GITHUB_TOKEN",
+                "COPILOT_GITHUB_TOKEN",
+                "COPILOT_HOME",
+                "COPILOT_PROVIDER_API_KEY",
+            ):
+                self.assertNotIn(var, rec["vars"])
+
+    def test_copilot_loopback_rejects_missing_model_nonlocal_origins_and_grants(self):
+        flags = ["--agent", "copilot", "--url", "http://127.0.0.1:8080"]
+        invalid = [flags]
+        for var in (
+            "COPILOT_HOME",
+            "COPILOT_GITHUB_TOKEN",
+            "COPILOT_OFFLINE",
+            "COPILOT_PROVIDER_BASE_URL",
+        ):
+            invalid.append([*flags, "--model", "small", "--pass-env", var])
+        for url in (
+            "http://localhost:80",
+            "https://example.org:443",
+            "http://127.0.0.1:1/v1",
+            "http://[::1]:0",
+            "http://127.0.0.1:65536",
+            "http://user@127.0.0.1:80",
+            "",
+        ):
+            invalid.append([*flags[:-1], url, "--model", "small"])
+        for params in invalid:
+            with self.subTest(flags=params):
+                self.assertIn("invalid_config", self.vox("run", *params, "hello", rc=2).stderr)
         self.assertFalse(self.calls())
         self.assertFalse(self.state.exists())
 

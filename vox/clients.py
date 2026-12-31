@@ -80,8 +80,14 @@ CLIENTS = {
             "--disable-builtin-mcps",
             "--disable-client-telemetry",
             "--no-custom-instructions",
+            "--available-tools",
+            "",
             "--deny-tool",
-            "*",
+            "shell",
+            "write",
+            "read",
+            "url",
+            "memory",
             "--stream",
             "off",
             "--sync-session=off",
@@ -94,12 +100,20 @@ CLIENTS = {
         "GROK_HOME",
         ("GROK_MODELS_BASE_URL", "GROK_MODELS_LIST_URL", "GROK_XAI_API_BASE_URL"),
         (
+            "--permission-mode",
+            "dontAsk",
+            "--deny",
+            "*",
             "--no-memory",
             "--no-subagents",
             "--no-plan",
             "--disable-web-search",
+            # An empty --tools leaves Grok's defaults enabled. List only
+            # the disabled search tool, then explicitly exclude it too.
             "--tools",
-            "",
+            "WebSearch",
+            "--disallowed-tools",
+            "WebSearch",
             "--output-format",
             "plain",
             "--max-turns",
@@ -109,6 +123,23 @@ CLIENTS = {
         (("GROK_DISABLE_AUTOUPDATER", "1"),),
     ),
 }
+
+
+def environment(profile):
+    """Return only explicitly granted values and fixed preset settings."""
+    extra = {name: os.environ[name] for name in profile.pass_env}
+    client = CLIENTS.get(profile.backend)
+    if client:
+        extra.update(client.defaults)
+    if profile.backend == "copilot" and profile.host:
+        host = "[::1]" if profile.host == "::1" else profile.host
+        extra.update(
+            COPILOT_OFFLINE="true",
+            COPILOT_PROVIDER_BASE_URL=f"http://{host}:{profile.port}/v1",
+            COPILOT_PROVIDER_WIRE_API="completions",
+            COPILOT_MODEL=profile.model,
+        )
+    return extra
 
 
 def _runnable(path):

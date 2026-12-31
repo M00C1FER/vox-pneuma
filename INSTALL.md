@@ -19,7 +19,7 @@ On Fedora use `sudo dnf install git pipx python3`. On Arch use `sudo pacman -S g
 
 ```sh
 python3 --version
-pipx install git+https://github.com/M00C1FER/vox-pneuma.git
+pipx install git+https://github.com/M00C1FER/vox-pneuma.git@v0.1.0
 vox --version
 vox demo --json
 ```
@@ -29,16 +29,32 @@ If `vox` is already the name of another application, **do not overwrite it**. Us
 ## Option B: dedicated virtual environment
 
 ```sh
-git clone https://github.com/M00C1FER/vox-pneuma.git
+git clone --branch v0.1.0 --single-branch https://github.com/M00C1FER/vox-pneuma.git
 cd vox-pneuma
 python3 -m venv "$HOME/.venvs/vox-pneuma"
 "$HOME/.venvs/vox-pneuma/bin/python" -m pip install .
 "$HOME/.venvs/vox-pneuma/bin/vox" demo
 ```
 
-Without installing, `python3 -m vox demo` works **from the trusted checkout**. Use the installed entry point elsewhere. Building a wheel requires setuptools; pip may fetch build requirements. With an already prepared build environment, `python3 -m pip wheel --no-deps --no-build-isolation -w dist .` builds offline. To install an already built wheel into a virtual environment use `python -m pip install --no-index --no-deps /absolute/path/to/the.whl`.
+Without installing, `python3 -m vox demo` works **from the trusted checkout**. Use the installed entry point elsewhere. Building a wheel requires setuptools 77.0.3 or newer; pip may fetch build requirements. With an already prepared build environment, `python3 -m pip wheel --no-deps --no-build-isolation -w dist .` builds offline. To install an already built wheel into a virtual environment use `python -m pip install --no-index --no-deps /absolute/path/to/the.whl`.
+
+### Install a release wheel without Git
+
+Download `vox_pneuma-0.1.0-py3-none-any.whl` and `SHA256SUMS` from the [same release](https://github.com/M00C1FER/vox-pneuma/releases/tag/v0.1.0) into a new directory. From there:
+
+```sh
+sha256sum --check --strict SHA256SUMS && \
+  pipx install ./vox_pneuma-0.1.0-py3-none-any.whl --pip-args="--no-index --no-deps"
+vox --version
+```
+
+A checksum protects against accidental corruption, not a compromised publisher. For a machine without internet access use a pre-created virtual environment and `python -m pip install --no-index --no-deps ./vox_pneuma-0.1.0-py3-none-any.whl` after verification. The pure Python wheel still requires Linux. It does not install the optional Rust worker, vendor clients or model weights.
 
 ## Set up your provider
+
+**Already use a coding CLI?** Install the vendor client using its own instructions. Use `vox agents` to check discovery and `vox doctor --agent copilot` to inspect the selected executable without calling it. Replace `copilot` with `claude`, `codex` or `grok` as needed. Choose an explicit auth or local-provider configuration in [CLI setup](docs/backends.md#named-coding-clis). A normal interactive login may live outside Vox’s temporary HOME.
+
+**Prefer local inference?** Start the server yourself. Select a model you have already installed:
 
 ```sh
 vox init
@@ -47,6 +63,8 @@ vox doctor -p local
 vox probe -p local
 vox chat -p local
 ```
+
+To keep the GitHub Copilot CLI in the loop but use a local model, choose `-p copilot_local` instead of `-p local`. The sample expects the standalone `copilot` executable and a chat-completions server at `http://127.0.0.1:8080` serving model `local`. Edit `url` and `model` to match your server. This profile grants no account or login directory. [Local Copilot setup](docs/backends.md#copilot-with-an-existing-local-model) also works without creating a config.
 
 The default location is `$HOME/.local/state/vox-pneuma`. To keep an independent project profile, set `VOX_HOME` to an absolute, private path **outside any checkout**, before `init` and for all subsequent commands. The directory must be yours and mode `0700`; the config and ledger must be private, regular single-link files (typically `0600`). Do not share a state directory across users. The program never searches the working directory for profiles. See [connection examples](docs/backends.md).
 
@@ -85,7 +103,8 @@ The expected result is `{"added":[],"changed":["1"],"removed":[]}`. Hashing the 
 |---|---|
 | `not_configured` / `invalid_config` | `vox init`, the profile name, model ID and absolute program path. Do not mix a named profile with a second transport. |
 | `unsafe_state` | Ownership, permissions, links, and `VOX_HOME`. Never loosen access to fix this. |
-| `unavailable` | `doctor` only checks structure. Use `probe` for a real request. Check the server's loopback port and protocol; for workers check the OS prerequisites. |
+| `unavailable` | Check `vox agents`, `--executable`, any requested environment variables or the server port. `doctor` never sends a request; `probe` does. For workers check the OS prerequisites. |
+| `operation_failed` | Check the installed CLI version, its headless flags and the chosen auth method. Test the client separately with harmless input. Vox discards child stderr and does not retry. |
 | `invalid_reply` | Try `--mode text` without a scope. Check the CLI sends only its answer on stdout, or implement the documented framed adapter. |
 | `drift` / `unknown` | Return to the original working directory. Review the changed source and guidance before deliberately creating a new receipt. |
 | `expired`, `limit` or `cancelled` | Inspect `vox history`. External work might have occurred. Never retry a side effect solely because a reply is missing. |

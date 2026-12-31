@@ -8,7 +8,7 @@ import signal
 from contextlib import contextmanager
 from dataclasses import dataclass
 
-from .clients import CLIENTS
+from .clients import CLIENTS, environment
 from .contract import MAX_FRAME, REQUIRED, Binding, Fault, Grant, Request, call, dump, parse
 from .process import run_child
 
@@ -51,14 +51,11 @@ def _invoke(profile, payload, timer):
             raise Fault("limit", "Use standard input for large prompts.")
         argv[argv.index("{prompt}")] = payload.decode("utf-8")
         payload = b""
-    extra = {name: os.environ[name] for name in profile.pass_env}
-    client = CLIENTS.get(profile.backend)
-    if client:
-        extra.update(client.defaults)
+    extra = environment(profile)
     try:
         return run_child(argv, payload, timer, extra=extra)
     except Fault as fault:
-        if client and fault.code == "operation_failed":
+        if profile.backend in CLIENTS and fault.code == "operation_failed":
             raise Fault(
                 fault.code,
                 "Check the CLI version, authentication grant and model. Vox did not retry.",
