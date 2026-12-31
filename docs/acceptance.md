@@ -49,6 +49,8 @@ This document describes checks, not a certificate. [The manual workflow](https:/
 
 The last CI step runs `tests/installed.py` against the installed wheel, not the source import. It checks discovery and a Copilot-shaped stdin recorder, then uses [the offline tutorial](workflow.md) with a fixed, non-model adapter in a disposable project. It requires the expected diff before applying it, verifies the resulting bytes and checks that the approval cannot be reused. It never runs generated code.
 
+A separate offline test kept the same receipt and switched the framed tutorial adapter from Python to Node.js, then jq, then back to Python. All four runs produced the same diff and answer, with distinct approvals and an unchanged file. Retiring the receipt removed the pending proposals. These were small deterministic adapters, not models or runtime dependencies. [Try a second implementation](contracts.md#try-a-second-implementation) with `jq`.
+
 A passing gate applies only to these cases on the named revision. It is not evidence that every CLI can run unattended, every model can use tools, an external server stopped computing, or an arbitrary program is safe. A provider's configuration check, an actual inference request, a native tool round trip and verified workspace output are different levels of evidence.
 
 ## Local compatibility checks
@@ -65,6 +67,27 @@ These are **separate from CI**. In a Linux test environment with only loopback n
 
 These trials used Qwen2.5-0.5B-Instruct Q4_K_M, not the vendors’ hosted models. They do **not** verify subscription sign-in, remote inference, vendor-side tool restrictions or the ability of a named CLI to perform Vox edits. Client flags change; check the [setup guide](backends.md) and test your version before granting access. A program can also print banners or terminators: `llama-cli` and `llama-completion` returned the city with extra output. Prefer a chat server when you need a clean answer.
 
+### What the client checks found
+
+One mixed-client run through Codex returned a wrong city despite a successful exit. In three subsequent trials, one after four other Ollama requests, a loopback check confirmed the expected prompt reached Ollama, the answer matched the server’s response, and the result was correct. The original error was not reproduced or explained. A `claimed` run is not a correctness score.
+
+A two-turn check asked each client to acknowledge a word, then repeat it. With Qwen2.5-0.5B, all four clients delivered both turns to the server, but only Claude Code returned both expected answers. With Qwen3-1.7B, Claude Code again returned both answers. Copilot and Grok repeated the acknowledgment instead of the word; Codex with Ollama configured for 96 output tokens returned no usable first answer (`invalid_reply`).
+
+Clients add their own instructions and can advertise internal functions even with restrictive flags. For local chat, try a direct HTTP profile before adding a client layer.
+
+### Coding through a named CLI
+
+We sent the [two-line Python exercise](workflow.md#if-you-use-a-coding-cli) through each CLI over stdin. A plain suggestion and a proposal are **different tests**. We inspected the returned text and parsed the Python without executing it. For the proposal we required a scoped read, a full replacement preserving the final newline and the expected diff. We compared the code inside any Markdown fence separately from exact formatting. We did not repair malformed code or tool replies.
+
+| CLI | Qwen2.5-0.5B text suggestion | Qwen3-1.7B text suggestion |
+|---|---|---|
+| GitHub Copilot CLI | Correct multiplication, one extra space of indentation | Kept the bug and lost indentation |
+| Claude Code | Correct code inside a Markdown fence | Exact two-line fix |
+| Codex CLI | Repeated the original bug | Not tested on this exercise |
+| Grok Build | Equivalent `2 * n` | Client failed |
+
+None of those client/model pairs completed the same exercise in `--mode tools`. In the Qwen3 trials, Claude Code requested a read and then a replacement; Copilot requested a replacement without the read. Neither replacement passed validation. Other trials returned invalid replies or client errors. **Every original file remained unchanged.** Use a tested native model or the offline adapter for a first review-and-apply exercise. These are individual observations with small local models, not rankings of the clients or their hosted services.
+
 ### Local model results
 
 Direct chat-completions tests used CPU inference with llama.cpp b13869, a model alias of `local`, the model’s chat template, temperature zero and reasoning output off. The chat check asked for a word supplied in a previous turn. The read check required a real `read_file` call and the city `Riga` alone. The edit check required `read_file`, then `propose_file`, then an exact reviewed diff. It also required the original to remain unchanged. No model-generated code was executed.
@@ -74,6 +97,8 @@ Direct chat-completions tests used CPU inference with llama.cpp b13869, a model 
 | Qwen3-1.7B Q8_0 | Passed | Passed | Exact proposal |
 | Qwen2.5-0.5B-Instruct Q4_K_M | Passed | Called the tool but added prose | Read only; no exact proposal |
 | SmolLM2-1.7B-Instruct Q4_K_M | Passed | Did not call the tool | No proposal |
+
+A separate Qwen3 run compared the proposal against an independently specified, known two-line fixture. Vox refused a wrong approval, accepted the exact approved bytes once, reported drift and refused reuse. The test restored the original bytes. An approval confirms **which bytes**, not whether arbitrary code is safe.
 
 None of those three models completed the same edit with text-emulated `--mode tools`. Vox rejected the invalid replies. A different prompt, template, quantization, context length or runtime can change these results.
 

@@ -51,6 +51,25 @@ vox run --backend cli --argv "$fixture" --mode framed --scope "$scope" --propose
 
 `--events` emits request/step and tool-name events plus the answer, **not** raw file-tool replies. The final `proposal` flag tells you if a replacement is pending. A model may decline, answer directly, or not support tool calling. If the endpoint is text-only, try `--mode tools` with a model that reliably follows exact JSON instructions. Do not assume a textual patch has been staged. The host does not execute answers as shell commands.
 
+### If you use a coding CLI
+
+For a text-only opinion, pipe only the code you intend to share. The following sends the disposable example to an installed GitHub Copilot CLI with a [local model](backends.md#copilot-with-an-existing-local-model). It does **not** grant file access through Vox, stage a change or run the answer. Read the output as a suggestion. A third-party executable still has its own privileges.
+
+```sh
+printf '%s\n' 'Correct the Python function so twice(n) returns twice the input for every integer. Keep the signature and indentation. Reply only with the two lines of Python, no Markdown or explanation.' '' 'def twice(n):' '    return n + 2' | \
+  vox run --agent copilot --url http://127.0.0.1:8080 --model local --timeout 600
+```
+
+For a proposal through a named CLI, you need a model that can follow the [strict JSON dialect](backends.md#tool-dialects). The small local models in the [client trials](acceptance.md#coding-through-a-named-cli) did not complete this step. To check a different model, try the following **instead of** the native or offline path, with the same receipt and a compatible server. A failed request is not retried through a different backend.
+
+```sh
+vox run --agent copilot --url http://127.0.0.1:8080 --model local --timeout 840 \
+  --mode tools --steps 5 --scope "$scope" --propose --events \
+  'Use read_file on calc.py first. Then call propose_file with the full contents of calc.py, replacing only the + operator by *. Keep the same indentation and trailing newline. When the tool confirms the proposal, reply only STAGED.'
+```
+
+If the command fails or reports no pending proposal, **stop here**. A human-readable answer is not a tool call. Use the offline exercise or a model with [tested native tool support](acceptance.md#local-model-results) to practice review and apply.
+
 ## 4. Review and apply deliberately
 
 ```sh

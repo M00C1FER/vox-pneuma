@@ -36,6 +36,25 @@ Echo the **call** identity, not the operator's run ID. Each turn has an independ
 
 `result` is either an answer or a tool/arguments object as defined in [backends](backends.md). The transport exit status must be zero for a well-formed reply; that is necessary but not sufficient for success. A command must never print debug logs to stdout. A named adapter that wants to use a raw text CLI must parse and wrap its output deliberately, not opportunistically accept a malformed typed reply.
 
+### Try a second implementation
+
+With the standalone `jq` executable at `/usr/bin/jq`, this is a complete UTF-8 echo adapter. It copies the call identity, checks the operation and remaining time, and returns the last message as an answer. No model, network, file scope or SDK is involved.
+
+```sh
+rule='if .method == "model.turn/v1" and .remaining_ms > 0 then {method, id, attempt, result: {answer: .input.messages[-1].content}} else error("unsupported") end'
+argv=$(/usr/bin/jq -cn --arg rule "$rule" '["/usr/bin/jq","-c",$rule]') && \
+  vox run --backend cli --mode framed --argv "$argv" 'Hello, Δ'
+```
+
+Expect `Hello, Δ`. To check rejection, change only the reply’s `attempt` field:
+
+```sh
+wrong=$(/usr/bin/jq -cn --arg rule "$rule | .attempt += 1" '["/usr/bin/jq","-c",$rule]') && \
+  vox run --backend cli --mode framed --argv "$wrong" 'Hello, Δ'
+```
+
+The adapter exits successfully, but Vox must return `invalid_reply` (exit 2). For a multi-turn implementation, see the [Python example](../examples/edit_fixture.py) and [edit walkthrough](workflow.md). Treat all executable arguments as configuration, never interpolate a prompt into a program.
+
 ### Authority, deadlines and replay
 
 - Caller authority is local context, not user-supplied `priority`, role, owner, or channel in a request body. Binding requires the exact method major and required `deadline`, `correlation` and `strict-result` features. Only the interactive tier is defined. The operator selects a mode; the model cannot switch transport, mode or tool permissions.

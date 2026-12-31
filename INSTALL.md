@@ -52,7 +52,27 @@ A checksum protects against accidental corruption, not a compromised publisher. 
 
 ## Set up your provider
 
-**Already use a coding CLI?** Install the vendor client using its own instructions. Use `vox agents` to check discovery and `vox doctor --agent copilot` to inspect the selected executable without calling it. Replace `copilot` with `claude`, `codex` or `grok` as needed. Choose an explicit auth or local-provider configuration in [CLI setup](docs/backends.md#named-coding-clis). A normal interactive login may live outside Vox’s temporary HOME.
+### Install a client separately
+
+Vox does not install or update vendor software. Pick the standalone Linux command you intend to trust; do not install all four just to try Vox.
+
+| Client | Command to look for | Linux setup |
+|---|---|---|
+| GitHub Copilot CLI | `copilot` (not `gh copilot`) | [GitHub installation and OpenSSL prerequisites](https://docs.github.com/en/copilot/how-tos/copilot-cli/set-up-copilot-cli/install-copilot-cli) |
+| Claude Code | `claude` | [Claude Code quickstart](https://code.claude.com/docs/en/quickstart) |
+| Codex CLI | `codex` | [Codex CLI installation](https://developers.openai.com/codex/cli/) |
+| Grok Build | `grok` | [Grok terminal install](https://docs.grok.com/build/overview#install) |
+
+```sh
+vox agents
+vox doctor --agent copilot
+```
+
+`agents` only checks executable paths. A missing client does not block the others. Substitute the client name you chose. If its directory is not on PATH, use `vox doctor --agent copilot --executable /absolute/path/to/copilot` and the same override on `run` or `chat`. Check the binary and version yourself before passing any account variables. See [tested versions and limitations](docs/acceptance.md#local-compatibility-checks).
+
+Choose an explicit auth or local-provider configuration in [CLI setup](docs/backends.md#named-coding-clis). A normal interactive login may live outside Vox’s temporary HOME.
+
+### Connect directly to a local model
 
 **Prefer local inference?** Start the server yourself. Select a model you have already installed:
 

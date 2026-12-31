@@ -69,6 +69,8 @@ vox run --agent codex --local-provider ollama --model small:latest --timeout 600
 
 CLI startup and the client’s own instructions count toward the time limit. On a CPU-only server even a short question can require thousands of input tokens. Start with adequate context and set `--timeout 600` if the default 120 seconds is too short; this is a whole-request limit, not a per-tool limit.
 
+**`--steps` limits Vox turns, not provider calls or cost.** In one local Codex tools trial, a single client invocation made six Responses requests before it failed. Even HTTP 200 did not guarantee a usable reply. Set separate spending or request limits at the provider when needed.
+
 Named clients accept `text` or `tools`, not `native` or `framed`. Start with `text`. In `tools` the model must emit Vox’s exact JSON format, not the vendor’s own tool syntax. Client flags are not confinement. The capabilities in a Vox receipt apply only to calls handled by Vox. To avoid sending files to a remote service, use a separately verified local provider and appropriate OS isolation.
 
 `--agent`, `--backend` and `-p` are alternative selectors. Do not mix them. Use `--model` to choose a specific client model if supported. `--pass-env` is repeatable, but the named adapters reject variables outside their respective lists, blanks and duplicates. For versions requiring other flags, select an explicit [generic CLI](#one-shot-cli) rather than changing permissions or relying on automatic fallback.
@@ -96,6 +98,24 @@ agent = "copilot"
 url = "http://127.0.0.1:8080"
 model = "local"
 ```
+
+### Other local client endpoints
+
+These are **alternatives**, not prerequisites. They assume a trusted local server, the model ID `local`, and a client version supporting the variables below. The test server used port `18080`. The dummy values satisfy the clients’ key checks; the server must accept unauthenticated local requests. The assignments apply to that command only. **Never substitute a real key for these examples.**
+
+```sh
+# Claude Code: a server that implements the Messages API, not just Chat Completions.
+ANTHROPIC_BASE_URL=http://127.0.0.1:18080 ANTHROPIC_API_KEY=offline-local-fixture \
+  vox run --agent claude --model local --timeout 600 \
+  --pass-env ANTHROPIC_BASE_URL --pass-env ANTHROPIC_API_KEY 'What is stdin?'
+
+# Grok Build: the client takes API bases including /v1. The client may make extra requests.
+GROK_XAI_API_BASE_URL=http://127.0.0.1:18080/v1 GROK_MODELS_BASE_URL=http://127.0.0.1:18080/v1 \
+  XAI_API_KEY=offline-local-fixture vox run --agent grok --model local --timeout 600 \
+  --pass-env GROK_XAI_API_BASE_URL --pass-env GROK_MODELS_BASE_URL --pass-env XAI_API_KEY 'What is stdin?'
+```
+
+These are settings passed to external programs, **not** network restrictions enforced by Vox. Check endpoint logs with synthetic prompts first. If everything must stay on-device, isolate the client and server together at the OS level. If you only need local inference, the [direct HTTP transports](#loopback-apis) avoid client-specific prompts, tool definitions and background requests.
 
 ## Profiles
 
