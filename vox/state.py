@@ -11,9 +11,11 @@ from contextlib import suppress
 from itertools import count
 from pathlib import Path
 
+from .clients import CLIENTS
 from .contract import Fault, dump, new_id, parse, valid_id
 
 DDL = """
+BEGIN IMMEDIATE;
 CREATE TABLE IF NOT EXISTS runs (
     id TEXT PRIMARY KEY, backend TEXT NOT NULL, request_hash TEXT NOT NULL,
     created TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, attempt INTEGER NOT NULL DEFAULT 1,
@@ -31,6 +33,7 @@ CREATE TABLE IF NOT EXISTS proposals (
     id TEXT PRIMARY KEY REFERENCES runs(id), token TEXT NOT NULL REFERENCES snapshots(token),
     path TEXT NOT NULL, replacement TEXT NOT NULL, used INTEGER NOT NULL DEFAULT 0
 );
+COMMIT;
 """
 
 
@@ -167,7 +170,7 @@ class Store:
         if (
             not valid_id(key)
             or not _hash(request_hash)
-            or backend not in ("cli", "ollama", "openai", "demo")
+            or backend not in ("cli", "ollama", "openai", "demo", *CLIENTS)
         ):
             raise Fault("invalid_request", "Run IDs are 32 lowercase hexadecimal characters.")
         lease = None

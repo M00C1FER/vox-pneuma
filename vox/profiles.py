@@ -10,6 +10,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from urllib.parse import urlsplit
 
+from . import clients
 from .contract import Fault, parse
 from .state import private_file, private_home
 
@@ -30,6 +31,23 @@ url = "http://127.0.0.1:11434"
 [profiles.pipe]
 backend = "cli"
 argv = ["/bin/cat"]
+
+# Optional CLI profiles. These do not log in or inherit your account automatically.
+[profiles.claude]
+agent = "claude"
+pass_env = ["ANTHROPIC_API_KEY"]
+
+[profiles.codex]
+agent = "codex"
+pass_env = ["CODEX_API_KEY"]
+
+[profiles.copilot]
+agent = "copilot"
+pass_env = ["COPILOT_GITHUB_TOKEN"]
+
+[profiles.grok]
+agent = "grok"
+pass_env = ["XAI_API_KEY"]
 """
 
 
@@ -109,12 +127,23 @@ class Provider:
 def select(home: Path, args) -> Provider:
     direct = {
         k: getattr(args, k, None)
-        for k in ("backend", "model", "url", "argv", "pass_env", "key_env", "mode")
+        for k in (
+            "agent",
+            "executable",
+            "local_provider",
+            "backend",
+            "model",
+            "url",
+            "argv",
+            "pass_env",
+            "key_env",
+            "mode",
+        )
     }
     direct = {k: v for k, v in direct.items() if v is not None}
     if "argv" in direct:
         direct["argv"] = parse(direct["argv"], "invalid_config", 65536)
-    if args.profile is not None or "backend" not in direct:
+    if args.profile is not None or not ({"agent", "backend"} & direct.keys()):
         if set(direct) - {"mode", "model"}:
             raise Fault("invalid_config", "Do not mix profile and transport flags.")
         item = {**_profile(home, args.profile), **direct}
@@ -122,6 +151,11 @@ def select(home: Path, args) -> Provider:
         item = direct
     backend = item.get("backend")
     mode = item.get("mode", "text")
+    if "agent" in item:
+        args_vector, grants = clients.configure(item)
+        return Provider(
+            item["agent"], mode, item.get("model", ""), argv=args_vector, pass_env=grants
+        )
     if backend == "cli":
         argv = item.get("argv")
         allow = item.get("pass_env", [])

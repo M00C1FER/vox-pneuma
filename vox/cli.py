@@ -12,7 +12,7 @@ import time
 from contextlib import closing
 from pathlib import Path
 
-from . import __version__, agent, profiles, report
+from . import __version__, agent, clients, profiles, report
 from .contract import MAX_FRAME, Deadline, Fault, digest, dump, parse
 from .delta import compare, native
 from .server import Server, serve
@@ -22,8 +22,15 @@ from .workspace import Workspace
 
 def _add_provider(p):
     p.add_argument("-p", "--profile", help="operator profile from config.toml")
+    p.add_argument("--agent", choices=sorted(clients.CLIENTS), help="use a headless CLI via stdin")
+    p.add_argument("--executable", help="absolute program path instead of agent discovery")
+    p.add_argument(
+        "--local-provider",
+        choices=["ollama", "lmstudio"],
+        help="local Codex provider; requires --model",
+    )
     p.add_argument("--backend", choices=["openai", "ollama", "cli"])
-    p.add_argument("--model", help="model as served locally")
+    p.add_argument("--model", help="model name understood by the client or local server")
     p.add_argument("--url", help="HTTP loopback origin with port, no endpoint suffix")
     p.add_argument("--argv", help="JSON argument vector starting with an absolute executable")
     p.add_argument(
@@ -55,6 +62,7 @@ def parser():
     p.add_argument("--version", action="version", version="Vox Pneuma " + __version__)
     sub = p.add_subparsers(dest="action", required=True, title="commands")
     sub.add_parser("init", help="create an owner-only sample config; never overwrite")
+    _json(sub.add_parser("agents", help="find supported CLI programs without launching them"))
     _json(sub.add_parser("demo", help="run the offline diagnostic loop (not a model)"))
     for name, help_text in [
         ("doctor", "validate configuration without launching the provider"),
@@ -304,6 +312,18 @@ def _observe(args, home):
 
 def _dispatch(args):
     action = args.action
+    if action == "agents":
+        rows = clients.discover()
+        if args.json:
+            _out(rows)
+        else:
+            for row in rows:
+                path = agent.display(row["executable"] or "not found")
+                print(f"{row['name']:8} {row['client']:20} {path}")
+            print(
+                "Discovery only. No client was started. Use vox doctor --agent NAME for configuration."
+            )
+        return 0
     if action == "attest" and not 1 <= args.attempt <= 100:
         raise Fault("invalid_request", "--attempt must be between 1 and 100.")
     home = Path(os.environ.get("VOX_HOME", str(Path.home() / ".local/state/vox-pneuma")))

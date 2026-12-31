@@ -346,12 +346,15 @@ class Acceptance(unittest.TestCase):
             },
         ]
         before = [compare(x) for x in corpus]
-        with vox_process(self.base / "state", "status", "--watch") as observer:
+        with vox_process(
+            self.base / "state", "status", "--watch", stderr=subprocess.DEVNULL
+        ) as observer:
             self.assertIn(b"claimed 1", watch_line(observer.stdout))
             self.assertIsNone(observer.poll(), "watcher stopped before candidate checks")
             self.assertEqual([compare(x, candidate) for x in corpus], before)
             self.assertEqual(self.ws.check(token, candidate)["status"], "unchanged")
             self.assertIsNone(observer.poll(), "watcher stopped during candidate checks")
+        self.assertEqual(observer.returncode, 130)
         self.assertEqual([compare(x) for x in corpus], before)
         self.assertEqual(self.ws.check(token)["status"], "unchanged")
         self.assertEqual(self.db.counts(), {"claimed": 1})

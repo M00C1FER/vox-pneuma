@@ -43,6 +43,19 @@ def main():
             if not condition:
                 raise RuntimeError(message)
 
+        names = [row["name"] for row in json.loads(vox("agents", "--json"))]
+        require(names == ["claude", "codex", "copilot", "grok"], "missing CLI adapter")
+        require(not (directory / "state").exists(), "discovery touched state")
+        recorder = directory / "test-client"
+        recorder.write_text(
+            "#!/usr/bin/python3 -I\nimport sys\n"
+            "if '--silent' not in sys.argv or '-p' in sys.argv: sys.exit(1)\n"
+            "print(sys.stdin.read())\n"
+        )
+        recorder.chmod(0o700)
+        reply = vox("run", "--agent", "copilot", "--executable", str(recorder), "stdin check")
+        require(reply == "stdin check\n", "installed CLI adapter did not use stdin")
+
         original = "def twice(n):\n    return n + 2\n"
         expected = "def twice(n):\n    return n * 2\n"
         target = project / "calc.py"

@@ -1,4 +1,4 @@
-"""Three local transports, one turn format. No redirects, proxy discovery or retries."""
+"""One turn format for trusted CLI programs and loopback HTTP models."""
 
 from __future__ import annotations
 
@@ -8,6 +8,7 @@ import signal
 from contextlib import contextmanager
 from dataclasses import dataclass
 
+from .clients import CLIENTS
 from .contract import MAX_FRAME, REQUIRED, Binding, Fault, Grant, Request, call, dump, parse
 from .process import run_child
 
@@ -45,13 +46,24 @@ def _dialogue(messages, tools):
 
 def _invoke(profile, payload, timer):
     argv = list(profile.argv)
-    if "{prompt}" in argv:
+    if profile.backend == "cli" and "{prompt}" in argv:
         if len(payload) > 120000 or b"\x00" in payload:
             raise Fault("limit", "Use standard input for large prompts.")
         argv[argv.index("{prompt}")] = payload.decode("utf-8")
         payload = b""
     extra = {name: os.environ[name] for name in profile.pass_env}
-    return run_child(argv, payload, timer, extra=extra)
+    client = CLIENTS.get(profile.backend)
+    if client:
+        extra.update(client.defaults)
+    try:
+        return run_child(argv, payload, timer, extra=extra)
+    except Fault as fault:
+        if client and fault.code == "operation_failed":
+            raise Fault(
+                fault.code,
+                "Check the CLI version, authentication grant and model. Vox did not retry.",
+            ) from None
+        raise
 
 
 def _cli(profile, messages, tools, timer):
@@ -211,6 +223,6 @@ def _http(profile, messages, tools, timer):
 
 
 def send(profile, messages, tools, timer):
-    if profile.backend == "cli":
+    if profile.backend == "cli" or profile.backend in CLIENTS:
         return _cli(profile, messages, tools, timer)
     return _http(profile, messages, tools, timer)

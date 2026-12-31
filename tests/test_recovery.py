@@ -27,6 +27,25 @@ def stage(db, key):
     db.propose(key, token, "note", "private replacement\n")
 
 
+class Schema(unittest.TestCase):
+    def test_inconsistent_schema_cannot_publish_half_a_ledger(self):
+        home = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        path = home / "ledger.db"
+        path.touch(mode=0o600)
+        with closing(sqlite3.connect(path)) as raw:
+            raw.execute("CREATE TABLE running_ids(original TEXT)")
+            with self.assertRaises(sqlite3.OperationalError), closing(Store(home)):
+                pass
+            self.assertEqual(
+                raw.execute("SELECT name FROM sqlite_master WHERE type='table'").fetchall(),
+                [("running_ids",)],
+            )
+            raw.execute("DROP TABLE running_ids")
+        with closing(Store(home)) as store:
+            self.assertEqual(store.counts(), {})
+            self.assertFalse(store.conn.in_transaction)
+
+
 class Recovery(unittest.TestCase):
     def setUp(self):
         self.home = Path(self.enterContext(tempfile.TemporaryDirectory())) / "state"
