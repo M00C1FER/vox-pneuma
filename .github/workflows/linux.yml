@@ -34,7 +34,8 @@ jobs:
       - name: Exercise the complete Linux suite
         run: |
           python -m unittest discover -s tests -v
-          python tests/gate.py
+          cd "$RUNNER_TEMP"
+          python "$GITHUB_WORKSPACE/tests/gate.py"
       - name: Install a wheel and run outside the checkout
         run: |
           set -eu
@@ -43,3 +44,4 @@ jobs:
           cd "$RUNNER_TEMP"
           vox --version
           vox demo --json | python -c 'import json, sys; assert json.load(sys.stdin)["status"] == "claimed"'
+          python -I "$GITHUB_WORKSPACE/tests/installed.py"
