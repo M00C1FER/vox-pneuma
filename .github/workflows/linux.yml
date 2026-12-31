@@ -7,7 +7,8 @@ permissions:
 
 jobs:
   verify:
-    runs-on: ubuntu-24.04
+    # Use a stock image with the distribution's Bubblewrap AppArmor profile.
+    runs-on: ubuntu-26.04
     timeout-minutes: 12
     strategy:
       fail-fast: false

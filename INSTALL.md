@@ -58,6 +58,8 @@ The state directory includes reusable `run-N.lock` files. They are normal even a
 
 From a reviewed checkout with `rustc` and Bubblewrap already available:
 
+> Some Linux distributions restrict unprivileged namespaces. If Bubblewrap reports `Failed RTM_NEWADDR` when setting up loopback, it cannot create the worker's private network. Ask your administrator about the distribution's `bwrap-userns-restrict` profile for `/usr/bin/bwrap` or use a supported host. Do not turn off AppArmor, share the host network, or use `sudo vox`. The main CLI works without a worker; the full acceptance gate does not.
+
 ```sh
 mkdir -p target
 rustc --edition=2021 -D warnings -O workers/delta.rs -o target/delta
