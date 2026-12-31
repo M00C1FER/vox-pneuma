@@ -31,6 +31,22 @@ jobs:
           fi
           rustc --edition=2021 -D warnings -O workers/delta.rs -o "$RUNNER_TEMP/delta"
           echo "VOX_TEST_WORKER=$RUNNER_TEMP/delta" >> "$GITHUB_ENV"
+      - name: Check worker isolation and runtime loader
+        run: |
+          set -eu
+          /usr/bin/bwrap --version
+          readlink -f /lib64/ld-linux-x86-64.so.2
+          readlink /lib64/ld-linux-x86-64.so.2 || true
+          if test -r /proc/sys/kernel/apparmor_restrict_unprivileged_userns; then
+            sysctl kernel.apparmor_restrict_unprivileged_userns
+          fi
+          probe() {
+            /usr/bin/bwrap --unshare-all --die-with-parent --cap-drop ALL --clearenv \
+              --ro-bind /lib /lib --ro-bind /lib64 /lib64 \
+              --ro-bind "$1" /delta --chdir / -- /delta --describe
+          }
+          probe /usr/bin/true
+          probe "$VOX_TEST_WORKER"
       - name: Exercise the complete Linux suite
         run: |
           python -m unittest discover -s tests -v
